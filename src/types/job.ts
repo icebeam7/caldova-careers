@@ -21,3 +21,11 @@ export interface Job {
     postedDate: string;
     summary: string;
 }
+
+/** Selected filter values; an empty string means "All". */
+export interface JobFilters {
+    /** Selected department name, or an empty string for all departments. */
+    department: string;
+    /** Selected country/region derived from the job location, or an empty string for all. */
+    location: string;
+}
