@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { sortByNewest, formatPostedDate } from './jobs';
+import {
+    sortByNewest,
+    formatPostedDate,
+    getLocationRegion,
+    getDepartments,
+    getLocationRegions,
+    filterJobs,
+} from './jobs';
 import type { Job } from '../types/job';
 
 function makeJob(slug: string, postedDate: string): Job {
@@ -40,5 +47,66 @@ describe('formatPostedDate', () => {
 
     it('returns the raw value when the date is unparseable', () => {
         expect(formatPostedDate('not-a-date')).toBe('not-a-date');
+    });
+});
+
+/** Build a job with the given department and location for filter tests. */
+function makeFilterJob(slug: string, department: string, location: string): Job {
+    return { ...makeJob(slug, '2027-01-01'), department, location };
+}
+
+/** Jobs spanning several departments and regions, used by the filter tests. */
+const filterJobsFixture: Job[] = [
+    makeFilterJob('a', 'Technology', 'Chicago, IL, USA'),
+    makeFilterJob('b', 'Finance', 'Helsinki, Finland'),
+    makeFilterJob('c', 'Technology', 'Remote (US & Canada)'),
+    makeFilterJob('d', 'Sales', 'Dallas, TX, USA'),
+];
+
+describe('getLocationRegion', () => {
+    it('uses the last comma-separated segment', () => {
+        expect(getLocationRegion('Chicago, IL, USA')).toBe('USA');
+        expect(getLocationRegion('Helsinki, Finland')).toBe('Finland');
+    });
+
+    it('collapses remote locations to Remote', () => {
+        expect(getLocationRegion('Remote (US & Canada)')).toBe('Remote');
+    });
+});
+
+describe('filter options', () => {
+    it('lists unique sorted departments', () => {
+        expect(getDepartments(filterJobsFixture)).toEqual(['Finance', 'Sales', 'Technology']);
+    });
+
+    it('lists unique sorted regions', () => {
+        expect(getLocationRegions(filterJobsFixture)).toEqual(['Finland', 'Remote', 'USA']);
+    });
+});
+
+describe('filterJobs', () => {
+    /** Extract slugs so assertions stay readable. */
+    const slugs = (jobs: Job[]): string[] => jobs.map((job) => job.slug);
+
+    it('filters by department only', () => {
+        expect(slugs(filterJobs(filterJobsFixture, { department: 'Technology', location: '' }))).toEqual(['a', 'c']);
+    });
+
+    it('filters by location only', () => {
+        expect(slugs(filterJobs(filterJobsFixture, { department: '', location: 'USA' }))).toEqual(['a', 'd']);
+    });
+
+    it('matches either filter when both are set', () => {
+        expect(slugs(filterJobs(filterJobsFixture, { department: 'Finance', location: 'USA' }))).toEqual(['a', 'b', 'd']);
+    });
+
+    it('returns every job when filters are reset', () => {
+        const result = filterJobs(filterJobsFixture, { department: '', location: '' });
+        expect(result).toEqual(filterJobsFixture);
+        expect(result).not.toBe(filterJobsFixture);
+    });
+
+    it('returns an empty array when nothing matches', () => {
+        expect(filterJobs(filterJobsFixture, { department: 'Legal', location: 'Mars' })).toEqual([]);
     });
 });
